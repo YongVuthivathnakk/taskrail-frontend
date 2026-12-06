@@ -83,11 +83,14 @@ export interface Api {
   login(input: { email: string; password: string }): Promise<AuthResponse>;
   me(): Promise<Me>;
 
+  teams(): Promise<TeamSummary[]>;
+  createTeam(input: { name: string }): Promise<TeamSummary>;
+
   teamMembers(teamId: string): Promise<TeamMember[]>;
   addTeamMember(teamId: string, input: { email: string; role: TeamRole }): Promise<TeamMember>;
   removeTeamMember(teamId: string, userId: string): Promise<void>;
 
-  projects(): Promise<Project[]>;
+  projects(teamId: string): Promise<Project[]>;
   createProject(input: { name: string; teamId: string }): Promise<Project>;
   deleteProject(id: string): Promise<void>;
 

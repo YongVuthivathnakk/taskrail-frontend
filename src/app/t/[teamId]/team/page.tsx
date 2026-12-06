@@ -4,6 +4,7 @@ import { useState } from "react";
 import { UserMinus } from "lucide-react";
 import { AssigneeChip } from "@/components/assignee-chip";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useTeam } from "@/components/team-provider";
 import { useWorkspace } from "@/components/workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,15 +21,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAddMember, useRemoveMember, useTeamMembers } from "@/lib/queries";
 import type { TeamMember, TeamRole, TeamSummary } from "@/lib/types";
 
+/** Members of the active team. */
 export default function TeamPage() {
+  const { activeTeam } = useTeam();
   const { me } = useWorkspace();
   if (!me) return <Skeleton className="mx-auto h-64 w-full max-w-2xl rounded-card" />;
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
-      {me.teams.map((team) => (
-        <TeamSection key={team.id} team={team} myId={me.id} />
-      ))}
+      <TeamSection team={activeTeam} myId={me.id} />
     </div>
   );
 }
@@ -37,6 +38,7 @@ function TeamSection({ team, myId }: { team: TeamSummary; myId: string }) {
   const { data: members = [], isPending } = useTeamMembers(team.id);
   const removeMember = useRemoveMember(team.id);
   const [removing, setRemoving] = useState<TeamMember | null>(null);
+  // Hides add/remove for members. A UI hint only: the User service enforces it.
   const isAdmin = team.role === "ADMIN";
 
   return (

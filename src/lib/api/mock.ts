@@ -10,6 +10,7 @@ import type {
   Task,
   TeamMember,
   TeamRole,
+  TeamSummary,
   User,
 } from "@/lib/types";
 import { ApiError } from "./http";
@@ -24,7 +25,9 @@ interface Db {
   notifications: Notification[];
 }
 
-const KEY = "taskrail.mockdb";
+// Bump the version when the seed changes, so browsers with old demo data get the new seed.
+const KEY = "taskrail.mockdb.v2";
+const OLD_KEYS = ["taskrail.mockdb"];
 const now = () => new Date().toISOString();
 const id = () => crypto.randomUUID();
 const daysFromNow = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
@@ -51,16 +54,28 @@ function seed(): Db {
   });
   return {
     users,
-    teams: [{ id: "team1", name: "DevOps team" }],
+    // The demo user (u1) is ADMIN in two teams and MEMBER in one, to show the team switcher.
+    teams: [
+      { id: "team1", name: "My team" },
+      { id: "team2", name: "DevOps Class" },
+      { id: "team3", name: "Capstone" },
+    ],
     members: [
       { teamId: "team1", userId: "u1", role: "ADMIN" },
       { teamId: "team1", userId: "u2", role: "MEMBER" },
       { teamId: "team1", userId: "u3", role: "MEMBER" },
+      { teamId: "team2", userId: "u2", role: "ADMIN" },
+      { teamId: "team2", userId: "u1", role: "MEMBER" },
+      { teamId: "team2", userId: "u3", role: "MEMBER" },
+      { teamId: "team3", userId: "u1", role: "ADMIN" },
+      { teamId: "team3", userId: "u3", role: "MEMBER" },
     ],
     projects: [
       { id: "p1", name: "TaskRail platform", teamId: "team1", createdAt: now() },
       { id: "p2", name: "Observability", teamId: "team1", createdAt: now() },
       { id: "p3", name: "Final report", teamId: "team1", createdAt: now() },
+      { id: "p4", name: "Lab exercises", teamId: "team2", createdAt: now() },
+      { id: "p5", name: "Capstone app", teamId: "team3", createdAt: now() },
     ],
     tasks: [
       task({
@@ -134,6 +149,30 @@ function seed(): Db {
         status: "IN_PROGRESS",
         assigneeId: "u2",
       }),
+      task({
+        id: "t11",
+        title: "Lab 5: Docker networking",
+        projectId: "p4",
+        status: "IN_PROGRESS",
+        dueDate: daysFromNow(2),
+        assigneeId: "u1",
+      }),
+      task({ id: "t12", title: "Write lab report", projectId: "p4", assigneeId: "u3" }),
+      task({
+        id: "t13",
+        title: "Pick capstone topic",
+        projectId: "p5",
+        status: "DONE",
+        assigneeId: "u1",
+      }),
+      task({
+        id: "t14",
+        title: "Wireframes",
+        projectId: "p5",
+        priority: "HIGH",
+        dueDate: daysFromNow(5),
+        assigneeId: "u3",
+      }),
     ],
     notifications: [
       {
@@ -165,6 +204,7 @@ function seed(): Db {
 }
 
 function load(): Db {
+  OLD_KEYS.forEach((k) => localStorage.removeItem(k));
   const raw = localStorage.getItem(KEY);
   if (raw) {
     const db = JSON.parse(raw) as Db;
@@ -198,6 +238,16 @@ function currentUserId(db: Db): string {
 
 function authResponse(user: User): AuthResponse {
   return { accessToken: `mock.${user.id}`, refreshToken: `mock-refresh.${user.id}`, user };
+}
+
+function teamsOf(db: Db, userId: string): TeamSummary[] {
+  return db.members
+    .filter((m) => m.userId === userId)
+    .map((m) => ({
+      id: m.teamId,
+      name: db.teams.find((t) => t.id === m.teamId)!.name,
+      role: m.role,
+    }));
 }
 
 function roleIn(db: Db, teamId: string, userId: string): TeamRole {
@@ -274,14 +324,18 @@ export const mockApi: Api = {
     tx((db): Me => {
       const userId = currentUserId(db);
       const user = db.users.find((u) => u.id === userId)!;
-      const teams = db.members
-        .filter((m) => m.userId === userId)
-        .map((m) => ({
-          id: m.teamId,
-          name: db.teams.find((t) => t.id === m.teamId)!.name,
-          role: m.role,
-        }));
-      return { ...user, teams };
+      return { ...user, teams: teamsOf(db, userId) };
+    }),
+
+  teams: () => tx((db) => teamsOf(db, currentUserId(db))),
+
+  createTeam: ({ name }) =>
+    tx((db): TeamSummary => {
+      const userId = currentUserId(db);
+      const team = { id: id(), name };
+      db.teams.push(team);
+      db.members.push({ teamId: team.id, userId, role: "ADMIN" }); // the creator is the admin
+      return { ...team, role: "ADMIN" };
     }),
 
   teamMembers: (teamId) =>
@@ -311,11 +365,10 @@ export const mockApi: Api = {
       db.members = db.members.filter((m) => !(m.teamId === teamId && m.userId === userId));
     }),
 
-  projects: () =>
+  projects: (teamId) =>
     tx((db) => {
-      const userId = currentUserId(db);
-      const teamIds = db.members.filter((m) => m.userId === userId).map((m) => m.teamId);
-      return db.projects.filter((p) => teamIds.includes(p.teamId));
+      roleIn(db, teamId, currentUserId(db)); // 403 unless the caller is in the team
+      return db.projects.filter((p) => p.teamId === teamId);
     }),
 
   createProject: ({ name, teamId }) =>

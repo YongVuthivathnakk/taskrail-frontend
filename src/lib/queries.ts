@@ -7,14 +7,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { COLUMNS } from "@/lib/columns";
-import type { Notification, Project, Task, TaskInput, TeamMember, TeamRole } from "@/lib/types";
+import type {
+  Notification,
+  Project,
+  Task,
+  TaskInput,
+  TeamMember,
+  TeamRole,
+  TeamSummary,
+} from "@/lib/types";
 
 const statusTitle = (status: Task["status"]) => COLUMNS.find((c) => c.status === status)?.title;
 
 export const keys = {
   me: ["me"] as const,
+  teams: ["teams"] as const,
   members: (teamId: string) => ["members", teamId] as const,
-  projects: ["projects"] as const,
+  allProjects: ["projects"] as const,
+  // teamId in the key: switching teams loads that team's projects
+  projects: (teamId: string) => ["projects", teamId] as const,
   tasks: (projectId: string) => ["tasks", projectId] as const,
   notifications: ["notifications"] as const,
 };
@@ -23,7 +34,12 @@ export const keys = {
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: api.me });
 
-export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.projects });
+/** Teams the user is in, with their role in each. Changes rarely, so cache it for a minute. */
+export const useTeams = () =>
+  useQuery({ queryKey: keys.teams, queryFn: api.teams, staleTime: 60_000 });
+
+export const useProjects = (teamId: string) =>
+  useQuery({ queryKey: keys.projects(teamId), queryFn: () => api.projects(teamId) });
 
 export const useTeamMembers = (teamId: string | undefined) =>
   useQuery({
@@ -112,7 +128,7 @@ export function useCreateProject() {
     mutationFn: api.createProject,
     onSuccess: (project) => {
       toast.success(`Project "${project.name}" created`);
-      qc.invalidateQueries({ queryKey: keys.projects });
+      qc.invalidateQueries({ queryKey: keys.projects(project.teamId) });
     },
   });
 }
@@ -122,14 +138,31 @@ export function useDeleteProject() {
   return useMutation({
     mutationFn: api.deleteProject,
     onSuccess: (_data, id) => {
-      const name = qc.getQueryData<Project[]>(keys.projects)?.find((p) => p.id === id)?.name;
+      const name = qc
+        .getQueriesData<Project[]>({ queryKey: keys.allProjects })
+        .flatMap(([, list]) => list ?? [])
+        .find((p) => p.id === id)?.name;
       toast.success(name ? `Project "${name}" deleted` : "Project deleted");
-      qc.invalidateQueries({ queryKey: keys.projects });
+      qc.invalidateQueries({ queryKey: keys.allProjects });
     },
   });
 }
 
 // ---- Team mutations ----
+
+export function useCreateTeam() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.createTeam,
+    onSuccess: (team) => {
+      toast.success(`Team "${team.name}" created`);
+      // Add it to the cache straight away, so opening /t/<new id> does not flash "no access".
+      qc.setQueryData<TeamSummary[]>(keys.teams, (teams) => [...(teams ?? []), team]);
+      qc.invalidateQueries({ queryKey: keys.teams });
+      qc.invalidateQueries({ queryKey: keys.me });
+    },
+  });
+}
 
 export function useAddMember(teamId: string) {
   const qc = useQueryClient();

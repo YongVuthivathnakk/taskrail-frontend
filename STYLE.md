@@ -85,7 +85,7 @@ Font: Inter (400, 500, 600) via `next/font/google` in `layout.tsx`, exposed as `
 
 App shell: sidebar 248px (white, right border) + content area. Sidebar and content sit in a wrapping flex row so the sidebar stacks above content on phones (do not use `100vh` or sticky for the sidebar).
 
-- Sidebar: two-tone wordmark (`<Logo size="md" />`), nav (Board active, List, Notifications with dark count badge), "Projects" list with colored squares (10px, radius 3px), and the user profile pinned to the bottom (avatar 36px, name, team, menu opens upward with Profile and Sign out).
+- Sidebar: two-tone wordmark (`<Logo size="md" />`), team switcher (see Team switcher), nav (Board active, List, Notifications with dark count badge), "Projects" list with colored squares (10px, radius 3px), and the user profile pinned to the bottom (avatar 36px, name, team, menu opens upward with Profile and Sign out).
 - Header: white, bottom border, wraps; project title with muted team line above, search input (max ~280px, magnifier icon), primary "New task" button with plus icon, dark mode toggle.
 - Board: toolbar row of muted sprint text and filter pills (Assignee, Priority), then columns in a wrapping flex row, each `flex: 1 1 280px; min-width: 0`.
 - Column: bg column, 1px border, header with status dot, name, count pill (white). Cards stack below.
@@ -94,7 +94,21 @@ App shell: sidebar 248px (white, right border) + content area. Sidebar and conte
 
 ## Components to build (src/components)
 
-Built: `AppShell`, `Sidebar`, `Header`, `Board`, `BoardColumn`, `TaskCard` (draggable), `PriorityBadge`, `AssigneeChip`, `ThemeToggle`, `Logo`, `AuthForm`. shadcn primitives in `src/components/ui` (Button: default/outline/secondary/ghost, Input, Label, Badge, Avatar, DropdownMenu, Separator). Also built: `TaskDialog` (create/edit/delete), `ProjectDialog`, `ConfirmDialog`, `NotificationsMenu`, `NoProject` empty state, Team and Notifications pages. Use `cn()` from `src/lib/utils.ts`.
+Built: `AppShell`, `Sidebar`, `Header`, `Board`, `BoardColumn`, `TaskCard` (draggable), `PriorityBadge`, `AssigneeChip`, `ThemeToggle`, `Logo`, `AuthForm`. shadcn primitives in `src/components/ui` (Button: default/outline/secondary/ghost, Input, Label, Badge, Avatar, DropdownMenu, Separator). Also built: `TaskDialog` (create/edit/delete), `ProjectDialog`, `ConfirmDialog`, `NotificationsMenu`, `NoProject` empty state, Team and Notifications pages, `TeamSwitcher` + `TeamProvider`, `CreateTeamDialog`, `NoTeamAccess`, `ui/tooltip`. Use `cn()` from `src/lib/utils.ts`.
+
+## Team switcher
+
+`src/components/team-switcher.tsx`. Sits at the top of the sidebar, under the wordmark and above the nav. A user can be in many teams; the active one comes from the URL (`/t/[teamId]/...`, see `TeamProvider`).
+
+- **Trigger**: full-width row, min height 44px, radius 10px, `hover:bg-accent` (also while open). Contents: team initial square, team name (14px 600, truncates), role badge, `chevrons-up-down` icon (16px, muted).
+- **Team initial square** (`TeamInitial`): 28px, radius `rounded-md` (8px), `primary-soft` background, `primary-soft-foreground` text, 12px 600, first letter uppercased.
+- **Role badge**: pill, 1px `border`, 11px 500 `muted-foreground`, sentence case "Admin" / "Member". Outline, not filled: muted text on the grey fill would fall under 4.5:1.
+- **Menu**: opens below the trigger at the trigger's width, styled like the other menus (`bg-popover`, radius 10px, `ring-1 ring-foreground/10`, `shadow-md`, padding 4px). From top to bottom: section label "Your teams" (12px 500 uppercase, muted), one 44px row per team (initial square, name 14px 500, role badge, `check` icon in `primary` on the active team), a 1px `border` divider, then "Create team" with a `plus` icon (muted text, foreground when highlighted). The highlighted row gets `bg-accent`.
+- **Create team**: opens `CreateTeamDialog`, which has a single name field. The creator becomes ADMIN, and the app switches to the new team.
+- **Collapsed** (`<TeamSwitcher collapsed />`): only the 44px button with the initial square, with a tooltip (`ui/tooltip.tsx`: `bg-foreground`, `text-background`, 12px 500) showing the team name to the right. The menu opens to the right, 256px wide. The sidebar has no collapsed mode yet, so nothing uses this prop today.
+- **Accessibility**: a hand-rolled popover with no extra dependency. The trigger has `aria-haspopup="listbox"`, `aria-expanded` and `aria-controls`, plus an `aria-label` that names the team and role. Team rows are `role="option"` with `aria-selected`, inside `role="listbox"`, which is labelled by "Your teams". Up/Down (wrapping), Home and End move the highlight, and focus follows it. "Create team" is the last stop. Enter or Space picks the highlighted row. Esc or a click outside closes the menu, and focus returns to the trigger. Tab closes the menu and moves on. Arrow keys on the closed trigger open the menu.
+- **Other states**: if the URL's team is not one of the user's teams, `NoTeamAccess` shows an empty-state card ("You don't have access to this team") with a primary button to the first team. If the user has no teams at all, `/` shows a "Create team" empty state.
+- **Role hints**: for MEMBERs, admin-only actions are hidden (delete project in the header, add/remove member on the Team page). This is only a UI hint: the services enforce roles.
 
 ## Interaction notes
 
@@ -110,7 +124,7 @@ Built: `AppShell`, `Sidebar`, `Header`, `Board`, `BoardColumn`, `TaskCard` (drag
 
 ## Icons
 
-lucide-react, stroke 1.8, size 16-18px: layout-dashboard/columns (Board), list, bell, search, plus, calendar.
+lucide-react, stroke 1.8, size 16-18px: layout-dashboard/columns (Board), list, bell, search, plus, calendar, chevrons-up-down and check (team switcher), shield-alert (no access).
 
 ## Still to design (not in the mockup)
 

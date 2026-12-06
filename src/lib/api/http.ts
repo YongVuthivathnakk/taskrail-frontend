@@ -68,12 +68,15 @@ export const httpApi: Api = {
   login: (input) => request("/auth/login", json("POST", input)),
   me: () => request("/users/me"),
 
+  teams: () => request("/teams"),
+  createTeam: (input) => request("/teams", json("POST", input)),
+
   teamMembers: (teamId) => request(`/teams/${teamId}/members`),
   addTeamMember: (teamId, input) => request(`/teams/${teamId}/members`, json("POST", input)),
   removeTeamMember: (teamId, userId) =>
     request(`/teams/${teamId}/members/${userId}`, json("DELETE")),
 
-  projects: () => request("/projects"),
+  projects: (teamId) => request(`/projects?teamId=${encodeURIComponent(teamId)}`),
   createProject: (input) => request("/projects", json("POST", input)),
   deleteProject: (id) => request(`/projects/${id}`, json("DELETE")),
 
