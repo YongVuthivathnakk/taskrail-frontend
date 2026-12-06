@@ -7,7 +7,7 @@ import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSavedTeamId, teamHref } from "@/lib/active-team";
-import { useTeams } from "@/lib/queries";
+import { useTeams } from "@/lib/team-queries";
 
 /** Picks the team to open: the last used one if the user is still in it, else the first. */
 export function TeamRedirect() {

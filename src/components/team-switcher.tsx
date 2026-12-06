@@ -8,6 +8,7 @@ import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { CreateTeamDialog } from "@/components/create-team-dialog";
 import { useTeam } from "@/components/team-provider";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { ROLE_LABEL } from "@/lib/roles";
 import type { TeamRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ export function TeamInitial({ name, className }: { name: string; className?: str
 function RoleBadge({ role }: { role: TeamRole }) {
   return (
     <span className="shrink-0 rounded-full border px-1.5 text-[11px] leading-4 font-medium text-muted-foreground">
-      {role === "ADMIN" ? "Admin" : "Member"}
+      {ROLE_LABEL[role]}
     </span>
   );
 }

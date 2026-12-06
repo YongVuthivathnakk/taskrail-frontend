@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, LayoutDashboard, List, Plus, Users, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  FolderKanban,
+  LayoutDashboard,
+  List,
+  Plus,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 import { Logo } from "@/components/logo";
 import { useTeam } from "@/components/team-provider";
 import { TeamSwitcher } from "@/components/team-switcher";
@@ -12,13 +20,15 @@ import { UserMenu } from "@/components/user-menu";
 import { useWorkspace } from "@/components/workspace";
 import { currentTeamPage, teamHref, type TeamPage } from "@/lib/active-team";
 import { useNotifications } from "@/lib/queries";
+import { canManage } from "@/lib/roles";
 import { cn, projectDot } from "@/lib/utils";
 
 const nav: { page: TeamPage; label: string; icon: LucideIcon }[] = [
   { page: "board", label: "Board", icon: LayoutDashboard },
   { page: "list", label: "List", icon: List },
+  { page: "projects", label: "Projects", icon: FolderKanban },
   { page: "notifications", label: "Notifications", icon: Bell },
-  { page: "team", label: "Team", icon: Users },
+  { page: "settings", label: "Settings", icon: Settings },
 ];
 
 const itemClass =
@@ -27,7 +37,7 @@ const itemClass =
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { activeTeam } = useTeam();
+  const { activeTeam, role } = useTeam();
   const page = currentTeamPage(pathname);
   const { projects, projectsLoading, activeProject, setActiveProjectId, setProjectDialogOpen } =
     useWorkspace();
@@ -86,21 +96,24 @@ export function Sidebar() {
       </nav>
 
       <section aria-labelledby="projects-label" className="flex flex-col gap-1">
-        <div className="flex items-center justify-between pl-3">
+        <div className="flex min-h-11 items-center justify-between pl-3">
           <h2
             id="projects-label"
             className="text-xs font-medium tracking-[0.04em] text-muted-foreground uppercase"
           >
             Projects
           </h2>
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            aria-label="New project"
-            onClick={() => setProjectDialogOpen(true)}
-          >
-            <Plus aria-hidden className="size-4" strokeWidth={1.8} />
-          </Button>
+          {/* Only admins and the owner create projects (the Task service checks it too) */}
+          {canManage(role) && (
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              aria-label="New project"
+              onClick={() => setProjectDialogOpen(true)}
+            >
+              <Plus aria-hidden className="size-4" strokeWidth={1.8} />
+            </Button>
+          )}
         </div>
         <ul className="flex flex-col gap-1">
           {projectsLoading &&

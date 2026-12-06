@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCreateTeam } from "@/lib/queries";
+import { useCreateTeam } from "@/lib/team-queries";
 import type { TeamSummary } from "@/lib/types";
 
 interface Props {
@@ -21,7 +21,7 @@ interface Props {
   onCreated: (team: TeamSummary) => void;
 }
 
-/** "Create team": a name field. The creator becomes the team's ADMIN (POST /teams). */
+/** "Create team": a name field. The creator becomes the team's OWNER (POST /teams). */
 export function CreateTeamDialog({ open, onOpenChange, onCreated }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -61,7 +61,7 @@ function TeamForm({
     <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
       <DialogHeader>
         <DialogTitle>Create team</DialogTitle>
-        <DialogDescription>You will be the team admin and can add members.</DialogDescription>
+        <DialogDescription>You will be the team owner and can add members.</DialogDescription>
       </DialogHeader>
 
       <div className="flex flex-col gap-2">
