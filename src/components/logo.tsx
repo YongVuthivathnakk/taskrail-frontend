@@ -1,31 +1,33 @@
 import { cn } from "@/lib/utils";
 
-/** The "rail" bar + wordmark. `tone="brand"` is for the dark sign-in panel. */
+const sizes = {
+  sm: "text-base", // 16px
+  md: "text-xl", // 20px, sidebar
+  lg: "text-[34px]", // sign-in panel
+};
+
+/**
+ * Two-tone TaskRail wordmark: "Task" in the text colour, "Rail" in the brand blue.
+ * Real text (selectable), no icon. `theme="dark"` is for surfaces that are always dark,
+ * such as the sign-in brand panel; in the app's dark mode the light theme adapts by itself.
+ */
 export function Logo({
-  size = "sm",
-  tone = "default",
+  size = "md",
+  theme = "light",
+  className,
 }: {
-  size?: "sm" | "lg";
-  tone?: "default" | "brand";
+  size?: keyof typeof sizes;
+  theme?: "light" | "dark";
+  className?: string;
 }) {
+  const dark = theme === "dark";
   return (
-    <span className="inline-flex items-center gap-2.5">
-      <span
-        aria-hidden
-        className={cn(
-          "h-3 w-[30px] rounded-[6px]",
-          tone === "brand" ? "bg-brand-bar" : "bg-primary",
-        )}
-      />
-      <span
-        className={cn(
-          "font-semibold tracking-[-0.02em]",
-          size === "lg" ? "text-[22px]" : "text-xl",
-          tone === "brand" && "text-brand-foreground",
-        )}
-      >
-        TaskRail
-      </span>
+    <span
+      aria-label="TaskRail"
+      className={cn("leading-none font-semibold tracking-[-0.03em]", sizes[size], className)}
+    >
+      <span className={dark ? "text-brand-foreground" : "text-foreground"}>Task</span>
+      <span className={dark ? "text-brand-accent" : "text-primary"}>Rail</span>
     </span>
   );
 }

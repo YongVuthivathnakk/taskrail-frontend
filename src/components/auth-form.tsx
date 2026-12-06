@@ -1,19 +1,45 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { api, getTokens, setTokens, USE_MOCK } from "@/lib/api";
 
-/** Sign-in and register form. Not wired to the User service yet: submitting just opens the board. */
+/** Sign-in and register form. Stores the JWTs from the User service, then opens the board. */
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isLogin = mode === "login";
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  // Already signed in? Go straight to the board.
+  useEffect(() => {
+    if (getTokens()) router.replace("/");
+  }, [router]);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    router.push("/");
+    const form = new FormData(e.currentTarget);
+    const email = String(form.get("email"));
+    const password = String(form.get("password"));
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = isLogin
+        ? await api.login({ email, password })
+        : await api.register({ name: String(form.get("name")), email, password });
+      setTokens(res);
+      queryClient.clear(); // drop any previous user's cached data
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -30,10 +56,17 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </p>
       </div>
 
+      {USE_MOCK && isLogin && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          Demo mode: sign in as <strong className="text-foreground">demo@taskrail.dev</strong> with
+          any password of 8+ characters.
+        </p>
+      )}
+
       {!isLogin && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="name">Name</Label>
-          <Input id="name" name="name" autoComplete="name" required />
+          <Input id="name" name="name" autoComplete="name" required maxLength={80} />
         </div>
       )}
       <div className="flex flex-col gap-2">
@@ -56,11 +89,23 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           autoComplete={isLogin ? "current-password" : "new-password"}
           minLength={8}
           required
+          aria-describedby={isLogin ? undefined : "password-hint"}
         />
+        {!isLogin && (
+          <p id="password-hint" className="text-xs text-muted-foreground">
+            At least 8 characters.
+          </p>
+        )}
       </div>
 
-      <Button type="submit" className="w-full">
-        {isLogin ? "Sign in" : "Create account"}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <Button type="submit" className="w-full" disabled={submitting}>
+        {submitting ? "Please wait…" : isLogin ? "Sign in" : "Create account"}
       </Button>
 
       <p className="text-center text-muted-foreground">
