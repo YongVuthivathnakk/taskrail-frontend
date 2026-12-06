@@ -94,7 +94,7 @@ App shell: sidebar 248px (white, right border) + content area. Sidebar and conte
 
 ## Components to build (src/components)
 
-Built: `AppShell`, `Sidebar`, `Header`, `Board`, `BoardColumn`, `TaskCard` (draggable), `PriorityBadge`, `AssigneeChip`, `ThemeToggle`, `Logo`, `AuthForm`. shadcn primitives in `src/components/ui` (Button: default/outline/secondary/ghost, Input, Label, Badge, Avatar, DropdownMenu, Separator). Also built: `TaskDialog` (create/edit/delete), `ProjectDialog`, `ConfirmDialog`, `NotificationsMenu`, `NoProject` empty state, Team and Notifications pages, `TeamSwitcher` + `TeamProvider`, `CreateTeamDialog`, `NoTeamAccess`, `ui/tooltip`. Use `cn()` from `src/lib/utils.ts`.
+Built: `AppShell`, `Sidebar`, `Header`, `Board`, `BoardColumn`, `TaskCard` (draggable), `PriorityBadge`, `AssigneeChip`, `ThemeToggle`, `Logo`, `AuthForm`. shadcn primitives in `src/components/ui` (Button: default/outline/secondary/ghost, Input, Label, Badge, Avatar, DropdownMenu, Separator). Also built: `TaskDialog` (create/edit/delete), `ProjectDialog`, `ConfirmDialog`, `NotificationsMenu`, `NoProject` empty state, Team and Notifications pages, `TeamSwitcher` + `TeamProvider`, `CreateTeamDialog`, `NoTeamAccess`, `ui/tooltip`, `ui/tabs`, Projects page, team settings (`src/components/settings/`: `TeamGeneral`, `DangerZone`, `TransferOwnershipDialog`, `DeleteTeamDialog`, `TeamMembers`, `AddMemberForm`, `LeaveTeam`). Use `cn()` from `src/lib/utils.ts`.
 
 ## Team switcher
 
@@ -102,13 +102,30 @@ Built: `AppShell`, `Sidebar`, `Header`, `Board`, `BoardColumn`, `TaskCard` (drag
 
 - **Trigger**: full-width row, min height 44px, radius 10px, `hover:bg-accent` (also while open). Contents: team initial square, team name (14px 600, truncates), role badge, `chevrons-up-down` icon (16px, muted).
 - **Team initial square** (`TeamInitial`): 28px, radius `rounded-md` (8px), `primary-soft` background, `primary-soft-foreground` text, 12px 600, first letter uppercased.
-- **Role badge**: pill, 1px `border`, 11px 500 `muted-foreground`, sentence case "Admin" / "Member". Outline, not filled: muted text on the grey fill would fall under 4.5:1.
+- **Role badge**: pill, 1px `border`, 11px 500 `muted-foreground`, sentence case "Owner" / "Admin" / "Member" (`ROLE_LABEL` in `src/lib/roles.ts`). Outline, not filled: muted text on the grey fill would fall under 4.5:1.
 - **Menu**: opens below the trigger at the trigger's width, styled like the other menus (`bg-popover`, radius 10px, `ring-1 ring-foreground/10`, `shadow-md`, padding 4px). From top to bottom: section label "Your teams" (12px 500 uppercase, muted), one 44px row per team (initial square, name 14px 500, role badge, `check` icon in `primary` on the active team), a 1px `border` divider, then "Create team" with a `plus` icon (muted text, foreground when highlighted). The highlighted row gets `bg-accent`.
-- **Create team**: opens `CreateTeamDialog`, which has a single name field. The creator becomes ADMIN, and the app switches to the new team.
+- **Create team**: opens `CreateTeamDialog`, which has a single name field. The creator becomes OWNER, and the app switches to the new team.
 - **Collapsed** (`<TeamSwitcher collapsed />`): only the 44px button with the initial square, with a tooltip (`ui/tooltip.tsx`: `bg-foreground`, `text-background`, 12px 500) showing the team name to the right. The menu opens to the right, 256px wide. The sidebar has no collapsed mode yet, so nothing uses this prop today.
 - **Accessibility**: a hand-rolled popover with no extra dependency. The trigger has `aria-haspopup="listbox"`, `aria-expanded` and `aria-controls`, plus an `aria-label` that names the team and role. Team rows are `role="option"` with `aria-selected`, inside `role="listbox"`, which is labelled by "Your teams". Up/Down (wrapping), Home and End move the highlight, and focus follows it. "Create team" is the last stop. Enter or Space picks the highlighted row. Esc or a click outside closes the menu, and focus returns to the trigger. Tab closes the menu and moves on. Arrow keys on the closed trigger open the menu.
 - **Other states**: if the URL's team is not one of the user's teams, `NoTeamAccess` shows an empty-state card ("You don't have access to this team") with a primary button to the first team. If the user has no teams at all, `/` shows a "Create team" empty state.
-- **Role hints**: for MEMBERs, admin-only actions are hidden (delete project in the header, add/remove member on the Team page). This is only a UI hint: the services enforce roles.
+- **Role hints** (`canManage` / `isOwner` in `src/lib/roles.ts`): MEMBERs do not see "New project", delete project or add/remove member. Only the OWNER sees role selects and the Danger zone. This is only a UI hint: the services enforce roles (404 for non-members, 403 for the wrong role), and a 403/404 from a query shows a toast.
+- **Leaving or losing a team**: if the active team disappears from the team list (deleted, removed by an admin), `TeamProvider` shows a toast and moves to the next team. When the user deletes or leaves the team themselves, `exitActiveTeam()` moves first and no toast is shown.
+
+## Team settings
+
+`/t/[teamId]/settings` with Tabs (`ui/tabs.tsx`, radix): **General** and **Members**; the tab is kept in `?tab=`. `/t/[teamId]/team` redirects to `settings?tab=members`. Sidebar nav: Board, List, Projects, Notifications, Settings.
+
+- **General**: rename form (OWNER/ADMIN; read-only for MEMBERs), then the Danger zone for the OWNER.
+- **Members**: table (name, email, role). The OWNER changes ADMIN/MEMBER with a Select; the OWNER row shows a plain "Owner" badge. OWNER/ADMIN get the add-member form (email + role) and remove buttons (nobody can remove the OWNER). Below: "Leave team" (outline, destructive text); for the OWNER it is disabled with "Transfer ownership first".
+
+## Danger zone
+
+`src/components/settings/danger-zone.tsx`, GitHub style, OWNER only, at the bottom of the General tab.
+
+- Heading "Danger zone" (16px 600, `text-destructive`). Below it one card: `rounded-card`, 1px `border-destructive`, rows separated by `border-destructive/30`. Each row: title (14px 600), muted description, action button on the right (wraps under on phones).
+- **Transfer ownership**: outline button with destructive text. Dialog with a Select of the other members; confirm with a primary button. Afterwards the old owner is ADMIN.
+- **Delete this team**: filled `destructive` button. Disabled for the default team ("My team", `isDefault`), with the description saying why. Dialog "Delete <name>?" asks to type the team name exactly; the destructive submit stays disabled until it matches. On success the app moves to another team.
+- Keep destructive actions rare and always behind a dialog; never use red for anything else on the page.
 
 ## Interaction notes
 
@@ -124,7 +141,7 @@ Built: `AppShell`, `Sidebar`, `Header`, `Board`, `BoardColumn`, `TaskCard` (drag
 
 ## Icons
 
-lucide-react, stroke 1.8, size 16-18px: layout-dashboard/columns (Board), list, bell, search, plus, calendar, chevrons-up-down and check (team switcher), shield-alert (no access).
+lucide-react, stroke 1.8, size 16-18px: layout-dashboard/columns (Board), list, bell, search, plus, calendar, chevrons-up-down and check (team switcher), shield-alert (no access), settings (team settings), folder (projects).
 
 ## Still to design (not in the mockup)
 

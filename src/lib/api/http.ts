@@ -70,9 +70,14 @@ export const httpApi: Api = {
 
   teams: () => request("/teams"),
   createTeam: (input) => request("/teams", json("POST", input)),
+  renameTeam: (teamId, input) => request(`/teams/${teamId}`, json("PATCH", input)),
+  transferOwnership: (teamId, input) => request(`/teams/${teamId}/transfer`, json("POST", input)),
+  deleteTeam: (teamId, input) => request(`/teams/${teamId}`, json("DELETE", input)),
 
   teamMembers: (teamId) => request(`/teams/${teamId}/members`),
   addTeamMember: (teamId, input) => request(`/teams/${teamId}/members`, json("POST", input)),
+  changeMemberRole: (teamId, userId, input) =>
+    request(`/teams/${teamId}/members/${userId}`, json("PATCH", input)),
   removeTeamMember: (teamId, userId) =>
     request(`/teams/${teamId}/members/${userId}`, json("DELETE")),
 

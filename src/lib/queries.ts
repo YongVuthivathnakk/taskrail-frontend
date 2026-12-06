@@ -2,20 +2,12 @@
 
 // TanStack Query hooks: the only place components get server data from.
 // Mutations show a success toast here; failures get an error toast from the
-// MutationCache in components/providers.tsx.
+// MutationCache in components/providers.tsx. Team hooks live in team-queries.ts.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { COLUMNS } from "@/lib/columns";
-import type {
-  Notification,
-  Project,
-  Task,
-  TaskInput,
-  TeamMember,
-  TeamRole,
-  TeamSummary,
-} from "@/lib/types";
+import type { Notification, Project, Task, TaskInput } from "@/lib/types";
 
 const statusTitle = (status: Task["status"]) => COLUMNS.find((c) => c.status === status)?.title;
 
@@ -34,19 +26,8 @@ export const keys = {
 
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: api.me });
 
-/** Teams the user is in, with their role in each. Changes rarely, so cache it for a minute. */
-export const useTeams = () =>
-  useQuery({ queryKey: keys.teams, queryFn: api.teams, staleTime: 60_000 });
-
 export const useProjects = (teamId: string) =>
   useQuery({ queryKey: keys.projects(teamId), queryFn: () => api.projects(teamId) });
-
-export const useTeamMembers = (teamId: string | undefined) =>
-  useQuery({
-    queryKey: keys.members(teamId ?? ""),
-    queryFn: () => api.teamMembers(teamId!),
-    enabled: !!teamId,
-  });
 
 export const useTasks = (projectId: string | undefined) =>
   useQuery({
@@ -144,47 +125,6 @@ export function useDeleteProject() {
         .find((p) => p.id === id)?.name;
       toast.success(name ? `Project "${name}" deleted` : "Project deleted");
       qc.invalidateQueries({ queryKey: keys.allProjects });
-    },
-  });
-}
-
-// ---- Team mutations ----
-
-export function useCreateTeam() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: api.createTeam,
-    onSuccess: (team) => {
-      toast.success(`Team "${team.name}" created`);
-      // Add it to the cache straight away, so opening /t/<new id> does not flash "no access".
-      qc.setQueryData<TeamSummary[]>(keys.teams, (teams) => [...(teams ?? []), team]);
-      qc.invalidateQueries({ queryKey: keys.teams });
-      qc.invalidateQueries({ queryKey: keys.me });
-    },
-  });
-}
-
-export function useAddMember(teamId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { email: string; role: TeamRole }) => api.addTeamMember(teamId, input),
-    onSuccess: (member) => {
-      toast.success(`${member.name} added to the team`);
-      qc.invalidateQueries({ queryKey: keys.members(teamId) });
-    },
-  });
-}
-
-export function useRemoveMember(teamId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (userId: string) => api.removeTeamMember(teamId, userId),
-    onSuccess: (_data, userId) => {
-      const name = qc
-        .getQueryData<TeamMember[]>(keys.members(teamId))
-        ?.find((m) => m.id === userId)?.name;
-      toast.success(name ? `${name} removed from the team` : "Member removed");
-      qc.invalidateQueries({ queryKey: keys.members(teamId) });
     },
   });
 }

@@ -16,12 +16,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { currentTeamPage } from "@/lib/active-team";
+import { canManage } from "@/lib/roles";
 import { useDeleteProject } from "@/lib/queries";
 import { useState } from "react";
 
 const pageTitles: Partial<Record<string, string>> = {
+  projects: "Projects",
   notifications: "Notifications",
-  team: "Team",
+  settings: "Team settings",
 };
 
 export function Header() {
@@ -44,7 +46,7 @@ export function Header() {
           <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
         </div>
         {/* Admin-only actions are hidden for members. A UI hint: the Task service enforces it. */}
-        {projectView && activeProject && role === "ADMIN" && (
+        {projectView && activeProject && canManage(role) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-lg" aria-label="Project actions">

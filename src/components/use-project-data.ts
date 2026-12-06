@@ -1,7 +1,8 @@
 "use client";
 
 import { useWorkspace } from "@/components/workspace";
-import { useTasks, useTeamMembers } from "@/lib/queries";
+import { useTasks } from "@/lib/queries";
+import { useTeamMembers } from "@/lib/team-queries";
 
 /** Tasks of the open project (filtered by the header search) plus its team members. */
 export function useProjectData() {
