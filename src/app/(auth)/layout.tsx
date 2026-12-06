@@ -7,12 +7,12 @@ const features = [
   "Get notified when work moves",
 ];
 
-/** Sign-in / register: brand panel + form, in a wrapping row that stacks on phones. */
+/** Sign-in / register: dark blue brand panel + form, in a wrapping row that stacks on phones. */
 export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex flex-1 flex-wrap">
       <section className="flex flex-[1_1_420px] flex-col justify-between gap-12 bg-brand p-8 text-brand-foreground md:p-12">
-        <Logo size="lg" tone="brand" />
+        <Logo size="lg" theme="dark" />
         <div className="flex max-w-md flex-col gap-5">
           <h1 className="text-[44px] leading-[1.1] font-semibold tracking-[-0.03em]">
             Plan work. Keep it on the rail.
@@ -23,7 +23,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           <ul className="flex flex-col gap-3">
             {features.map((feature) => (
               <li key={feature} className="flex items-center gap-3 text-brand-muted">
-                <Check aria-hidden className="size-4 text-brand-bar" strokeWidth={2} />
+                <Check aria-hidden className="size-4 text-brand-accent" strokeWidth={2} />
                 {feature}
               </li>
             ))}
