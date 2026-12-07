@@ -1,24 +1,29 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getTokens } from "@/lib/api";
+import { api } from "@/lib/api";
 
-const subscribe = () => () => {};
-
-/** Client-side guard: no tokens -> /login. The services still check the JWT on every request. */
+/**
+ * Client-side guard. The access token lives in memory, so after a reload it first asks for a new one
+ * with the refresh cookie (api.restoreSession). No session -> /login. The services still check the
+ * JWT on every request.
+ */
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  // null on the server (unknown), true/false in the browser
-  const signedIn = useSyncExternalStore(
-    subscribe,
-    () => getTokens() !== null,
-    () => null,
-  );
+  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    if (signedIn === false) router.replace("/login");
-  }, [signedIn, router]);
+    let active = true;
+    void api.restoreSession().then((ok) => {
+      if (!active) return;
+      if (ok) setSignedIn(true);
+      else router.replace("/login");
+    });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   if (!signedIn) return null;
   return children;

@@ -30,12 +30,9 @@ export interface TeamMember extends User {
   role: TeamRole;
 }
 
-export interface AuthTokens {
+/** Register/login answer. The refresh token is not here: it arrives as an httpOnly cookie. */
+export interface AuthResponse {
   accessToken: string;
-  refreshToken: string;
-}
-
-export interface AuthResponse extends AuthTokens {
   user: User;
 }
 
@@ -86,6 +83,10 @@ export interface Notification {
 export interface Api {
   register(input: { name: string; email: string; password: string }): Promise<AuthResponse>;
   login(input: { email: string; password: string }): Promise<AuthResponse>;
+  /** After a reload: true if there is still a session (gets a new access token from the cookie). */
+  restoreSession(): Promise<boolean>;
+  /** Ends the session (clears the refresh cookie) and forgets the access token. */
+  logout(): Promise<void>;
   me(): Promise<Me>;
 
   teams(): Promise<TeamSummary[]>;

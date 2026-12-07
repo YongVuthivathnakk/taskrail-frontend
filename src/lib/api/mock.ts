@@ -19,9 +19,10 @@ import {
   validateAssignee,
 } from "./mock-db";
 import { mockTeamsApi } from "./mock-teams";
+import { clearAccessToken, getAccessToken } from "./tokens";
 
 function authResponse(user: User): AuthResponse {
-  return { accessToken: `mock.${user.id}`, refreshToken: `mock-refresh.${user.id}`, user };
+  return { accessToken: `mock.${user.id}`, user };
 }
 
 export const mockApi: Api = {
@@ -45,6 +46,13 @@ export const mockApi: Api = {
       if (!user || password.length < 8) throw new ApiError(401, "Invalid email or password");
       return authResponse(user);
     }),
+
+  // No server cookie in demo mode: the fake token in localStorage is the session.
+  restoreSession: () => Promise.resolve(getAccessToken() !== null),
+  logout: () => {
+    clearAccessToken();
+    return Promise.resolve();
+  },
 
   me: () =>
     tx((db): Me => {

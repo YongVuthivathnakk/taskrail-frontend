@@ -1,6 +1,8 @@
 // Real API: talks to the Caddy gateway, which routes /api/* to the three services.
-import type { Api, AuthTokens } from "@/lib/types";
-import { clearTokens, getTokens, setTokens } from "./tokens";
+// Auth: the access token (memory) goes in the Authorization header; the refresh token is an
+// httpOnly cookie the browser sends to /api/auth/* only (see tokens.ts).
+import type { Api } from "@/lib/types";
+import { clearAccessToken, getAccessToken, setAccessToken } from "./tokens";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
 
@@ -13,37 +15,55 @@ export class ApiError extends Error {
   }
 }
 
-/** Swaps the refresh token for a new pair. Returns false if the session is over. */
-async function refresh(): Promise<boolean> {
-  const tokens = getTokens();
-  if (!tokens) return false;
-  const res = await fetch(`${BASE_URL}/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken: tokens.refreshToken }),
-  });
-  if (!res.ok) return false;
-  setTokens((await res.json()) as AuthTokens);
-  return true;
+/** Only the auth routes use the refresh cookie, so only they send/receive cookies cross-origin. */
+const isAuthPath = (path: string) => path.startsWith("/auth/");
+
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Gets a new access token with the refresh cookie (POST /auth/refresh). False when the session is
+ * over. Calls made at the same time share one request.
+ */
+function refresh(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        clearAccessToken();
+        return false;
+      }
+      setAccessToken(((await res.json()) as { accessToken: string }).accessToken);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
-  const tokens = getTokens();
+  const accessToken = getAccessToken();
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
+    credentials: isAuthPath(path) ? "include" : "same-origin",
     headers: {
       "Content-Type": "application/json",
-      ...(tokens ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init.headers,
     },
   });
 
-  // Access token expired (15 min): refresh once and retry.
-  if (res.status === 401 && retry && tokens && (await refresh())) {
+  // Access token expired (15 min) or lost on reload: refresh once with the cookie and retry.
+  if (res.status === 401 && !isAuthPath(path) && retry && (await refresh())) {
     return request<T>(path, init, false);
   }
-  if (res.status === 401 && tokens) {
-    clearTokens();
+  if (res.status === 401 && !isAuthPath(path)) {
+    clearAccessToken();
     // Session is over: a full reload to /login also wipes all cached data. Outside React, so no router.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/login";
@@ -66,6 +86,12 @@ const json = (method: string, body?: unknown): RequestInit => ({
 export const httpApi: Api = {
   register: (input) => request("/auth/register", json("POST", input)),
   login: (input) => request("/auth/login", json("POST", input)),
+  restoreSession: () => (getAccessToken() ? Promise.resolve(true) : refresh()),
+  logout: async () => {
+    // Clears the httpOnly cookie on the server; sign out locally even if that call fails.
+    await request("/auth/logout", json("POST")).catch(() => undefined);
+    clearAccessToken();
+  },
   me: () => request("/users/me"),
 
   teams: () => request("/teams"),

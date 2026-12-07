@@ -2,7 +2,7 @@
 // localStorage "database", and the same team checks the real services make (API.md at the repo root).
 import type { Notification, Project, Task, TeamRole, TeamSummary, User } from "@/lib/types";
 import { ApiError } from "./http";
-import { getTokens } from "./tokens";
+import { getAccessToken } from "./tokens";
 
 export interface MockTeam {
   id: string;
@@ -227,7 +227,7 @@ export async function tx<T>(fn: (db: Db) => T): Promise<T> {
 
 // Mock tokens are just "mock.<userId>" (the real ones are JWTs).
 export function currentUserId(db: Db): string {
-  const userId = getTokens()?.accessToken.replace(/^mock\./, "");
+  const userId = getAccessToken()?.replace(/^mock\./, "");
   if (!userId || !db.users.some((u) => u.id === userId)) throw new ApiError(401, "Unauthorized");
   return userId;
 }

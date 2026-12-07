@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { clearTokens, USE_MOCK } from "@/lib/api";
+import { api, USE_MOCK } from "@/lib/api";
 import { resetMockData } from "@/lib/api/mock";
 import { initials } from "@/lib/utils";
 
@@ -24,8 +24,8 @@ export function UserMenu() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  function signOut() {
-    clearTokens();
+  async function signOut() {
+    await api.logout(); // clears the refresh cookie and the access token
     queryClient.clear();
     router.replace("/login");
   }
