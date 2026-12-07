@@ -1,49 +1,225 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-/* TaskRail design tokens: light, minimal, teal "rail" accent */
+/* Dark mode is class based: <html class="dark"> (set by next-themes) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * TaskRail design tokens (see STYLE.md). Google Material Blue accent.
+ * Uses shadcn/ui token names so `npx shadcn add ...` components pick up our look:
+ *   primary            = brand blue (STYLE.md "accent"): buttons, links, wordmark "Rail"
+ *   primary-hover      = hover / pressed state of primary
+ *   primary-dark       = avatar background, sign-in brand panel
+ *   primary-soft       = active nav and assignee chip background
+ *   primary-secondary  = fills, dots, borders and focus accents only, never text
+ *   accent / muted     = subtle grey hover/fill surfaces (shadcn convention)
+ *   card               = white surfaces (header, cards, forms)
+ */
 :root {
-  --background: #f7f8fa;
-  --surface: #ffffff;
+  --radius: 0.625rem; /* 10px: inputs, buttons, nav items */
+
+  --background: #f8f9fa;
   --foreground: #14181f;
-  --muted: #667085;
+  --card: #ffffff;
+  --card-foreground: #14181f;
+  --popover: #ffffff;
+  --popover-foreground: #14181f;
+  --primary: #1a73e8;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f3f4;
+  --secondary-foreground: #14181f;
+  --muted: #f1f3f4;
+  --muted-foreground: #667085;
+  --accent: #f1f3f4;
+  --accent-foreground: #14181f;
+  --destructive: #dc2626;
   --border: #e4e7ec;
-  --accent: #0f766e;
-  --accent-soft: #ccfbf1;
-  --accent-foreground: #ffffff;
-  --danger: #dc2626;
+  --input: #d0d5dd;
+  --ring: #1a73e8;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #14181f;
+  --sidebar-primary: #1a73e8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8f0fe; /* active nav background */
+  --sidebar-accent-foreground: #174ea6; /* active nav text */
+  --sidebar-border: #e4e7ec;
+  --sidebar-ring: #1a73e8;
+
+  /* TaskRail extras */
+  --primary-hover: #1557b0;
+  --primary-dark: #174ea6;
+  --primary-soft: #e8f0fe;
+  --primary-soft-foreground: #174ea6; /* text on primary-soft */
+  --primary-secondary: #4a90d9; /* 3.3:1 on white: never for text */
+  --column: #f1f3f4; /* Kanban column background */
   --warning: #d97706;
-  --radius: 0.625rem;
+  --success: #188038;
+
+  /* Sign-in brand panel (always a dark blue surface) */
+  --brand: var(--primary-dark);
+  --brand-foreground: #ffffff;
+  --brand-muted: #aecbfa;
+  --brand-accent: #8ab4f8; /* "Rail" in the wordmark on dark surfaces */
+
+  /* Priority badges (all pass 4.5:1) */
+  --priority-high-bg: #fee4e2;
+  --priority-high-fg: #b42318;
+  --priority-medium-bg: #fef0c7;
+  --priority-medium-fg: #93370d;
+  --priority-low-bg: #d1fadf;
+  --priority-low-fg: #05603a;
+
+  /* Column status dots */
+  --status-todo: #98a2b3;
+  --status-progress: #d97706;
+  --status-done: #188038;
+
+  /* Project dots */
+  --project-blue: #1a73e8;
+  --project-purple: #7c3aed;
+  --project-amber: #d97706;
 }
 
 .dark {
   --background: #0d1117;
-  --surface: #161b22;
   --foreground: #e6edf3;
-  --muted: #8b949e;
+  --card: #161b22;
+  --card-foreground: #e6edf3;
+  --popover: #161b22;
+  --popover-foreground: #e6edf3;
+  --primary: #8ab4f8;
+  --primary-foreground: #0b1f3f;
+  --secondary: #21262d;
+  --secondary-foreground: #e6edf3;
+  --muted: #21262d;
+  --muted-foreground: #8b949e;
+  --accent: #21262d;
+  --accent-foreground: #e6edf3;
+  --destructive: #f87171;
   --border: #272d36;
-  --accent: #2dd4bf;
-  --accent-soft: #134e4a;
-  --accent-foreground: #04201d;
+  --input: #3a424d;
+  --ring: #8ab4f8;
+
+  --sidebar: #161b22;
+  --sidebar-foreground: #e6edf3;
+  --sidebar-primary: #8ab4f8;
+  --sidebar-primary-foreground: #0b1f3f;
+  --sidebar-accent: #174ea6;
+  /* Light text: dark navy (#0b2a5b) on #174ea6 would fail contrast */
+  --sidebar-accent-foreground: #e8f0fe;
+  --sidebar-border: #272d36;
+  --sidebar-ring: #8ab4f8;
+
+  --primary-hover: #aecbfa;
+  --primary-dark: #0b2a5b;
+  --primary-soft: #174ea6;
+  --primary-soft-foreground: #e8f0fe;
+  --column: #11161d;
+
+  --priority-high-bg: #3b1614;
+  --priority-high-fg: #fda29b;
+  --priority-medium-bg: #3a2a0c;
+  --priority-medium-fg: #fec84b;
+  --priority-low-bg: #0b2e1c;
+  --priority-low-fg: #75e0a7;
+
+  --status-todo: #8b949e;
 }
 
 @theme inline {
+  /* Inter, loaded with next/font in layout.tsx */
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
   --color-background: var(--background);
-  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-border: var(--border);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
   --color-accent-foreground: var(--accent-foreground);
-  --color-danger: var(--danger);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-primary-secondary: var(--primary-secondary);
+  --color-column: var(--column);
   --color-warning: var(--warning);
+  --color-success: var(--success);
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-accent: var(--brand-accent);
+
+  --color-priority-high-bg: var(--priority-high-bg);
+  --color-priority-high-fg: var(--priority-high-fg);
+  --color-priority-medium-bg: var(--priority-medium-bg);
+  --color-priority-medium-fg: var(--priority-medium-fg);
+  --color-priority-low-bg: var(--priority-low-bg);
+  --color-priority-low-fg: var(--priority-low-fg);
+
+  --color-status-todo: var(--status-todo);
+  --color-status-progress: var(--status-progress);
+  --color-status-done: var(--status-done);
+
+  --color-project-blue: var(--project-blue);
+  --color-project-purple: var(--project-purple);
+  --color-project-amber: var(--project-amber);
+
+  /* shadcn radius scale (rounded-lg = 10px) */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* TaskRail named radii */
+  --radius-card: 12px;
+  --radius-column: 14px;
+  --radius-panel: 16px;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  /* Focus ring: 2px accent, 2px offset (plain links, cards; shadcn controls use ring-2 + offset) */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
