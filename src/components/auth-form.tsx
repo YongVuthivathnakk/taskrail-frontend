@@ -7,15 +7,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, setAccessToken, USE_MOCK } from "@/lib/api";
+import { api, ApiError, setAccessToken, USE_MOCK } from "@/lib/api";
 
-/** Sign-in and register form. Keeps the access token (the refresh token arrives as an httpOnly
- * cookie), then opens the board. */
+/** Where to enter the emailed code for this address. */
+const verifyUrl = (email: string) => `/verify-email?email=${encodeURIComponent(email)}`;
+
+/**
+ * Sign-in and register form. Sign-in keeps the access token (the refresh token arrives as an
+ * httpOnly cookie), then opens the board. Register sends a code by email and opens /verify-email.
+ */
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const isLogin = mode === "login";
   const [error, setError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Already signed in (or a valid refresh cookie)? Go straight to the board.
@@ -35,15 +41,29 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     const email = String(form.get("email"));
     const password = String(form.get("password"));
     setError(null);
+    // Checked here only: the confirmation is never sent to the server.
+    if (!isLogin && password !== String(form.get("confirmPassword"))) {
+      setConfirmError("Passwords do not match");
+      document.getElementById("confirmPassword")?.focus();
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = isLogin
-        ? await api.login({ email, password })
-        : await api.register({ name: String(form.get("name")), email, password });
-      setAccessToken(res.accessToken);
-      queryClient.clear(); // drop any previous user's cached data
-      router.replace("/");
+      if (isLogin) {
+        const res = await api.login({ email, password });
+        setAccessToken(res.accessToken);
+        queryClient.clear(); // drop any previous user's cached data
+        router.replace("/");
+      } else {
+        const res = await api.register({ name: String(form.get("name")), email, password });
+        router.push(verifyUrl(res.email));
+      }
     } catch (err) {
+      // Right password, email not verified yet: a new code was emailed, go and enter it.
+      if (isLogin && err instanceof ApiError && err.status === 403) {
+        router.push(verifyUrl(email));
+        return;
+      }
       setError(err instanceof Error ? err.message : "Something went wrong");
       setSubmitting(false);
     }
@@ -73,7 +93,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       {!isLogin && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="name">Name</Label>
-          <Input id="name" name="name" autoComplete="name" required maxLength={80} />
+          <Input id="name" name="name" autoComplete="name" required maxLength={60} />
         </div>
       )}
       <div className="flex flex-col gap-2">
@@ -104,6 +124,26 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           </p>
         )}
       </div>
+      {!isLogin && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="confirmPassword">Confirm password</Label>
+          <Input
+            id="confirmPassword"
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            required
+            aria-invalid={confirmError ? true : undefined}
+            aria-describedby={confirmError ? "confirm-error" : undefined}
+            onChange={() => setConfirmError(null)}
+          />
+          {confirmError && (
+            <p id="confirm-error" className="text-xs text-destructive">
+              {confirmError}
+            </p>
+          )}
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
