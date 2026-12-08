@@ -7,9 +7,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, getTokens, setTokens, USE_MOCK } from "@/lib/api";
+import { api, setAccessToken, USE_MOCK } from "@/lib/api";
 
-/** Sign-in and register form. Stores the JWTs from the User service, then opens the board. */
+/** Sign-in and register form. Keeps the access token (the refresh token arrives as an httpOnly
+ * cookie), then opens the board. */
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -17,9 +18,15 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Already signed in? Go straight to the board.
+  // Already signed in (or a valid refresh cookie)? Go straight to the board.
   useEffect(() => {
-    if (getTokens()) router.replace("/");
+    let active = true;
+    void api.restoreSession().then((ok) => {
+      if (active && ok) router.replace("/");
+    });
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -33,7 +40,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       const res = isLogin
         ? await api.login({ email, password })
         : await api.register({ name: String(form.get("name")), email, password });
-      setTokens(res);
+      setAccessToken(res.accessToken);
       queryClient.clear(); // drop any previous user's cached data
       router.replace("/");
     } catch (err) {

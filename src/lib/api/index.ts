@@ -6,4 +6,4 @@ export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
 
 export const api = USE_MOCK ? mockApi : httpApi;
 export { ApiError } from "./http";
-export { clearTokens, getTokens, setTokens } from "./tokens";
+export { clearAccessToken, getAccessToken, setAccessToken } from "./tokens";

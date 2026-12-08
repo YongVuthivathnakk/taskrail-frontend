@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DeleteNotificationButton } from "@/components/delete-notification-button";
+import { useTeam } from "@/components/team-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,10 +22,12 @@ import {
   useMarkRead,
   useNotifications,
 } from "@/lib/queries";
+import { teamHref } from "@/lib/active-team";
 import { cn, timeAgo } from "@/lib/utils";
 
 /** Bell in the header: unread count, latest notifications, mark as read. */
 export function NotificationsMenu() {
+  const { activeTeam } = useTeam();
   const { data: notifications = [] } = useNotifications();
   const markRead = useMarkRead();
   const markAllRead = useMarkAllRead();
@@ -105,7 +108,7 @@ export function NotificationsMenu() {
           <DropdownMenuSeparator />
           <div className="grid grid-cols-2 gap-1">
             <DropdownMenuItem asChild className="justify-center font-medium text-primary">
-              <Link href="/notifications">View all</Link>
+              <Link href={teamHref(activeTeam.id, "notifications")}>View all</Link>
             </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"

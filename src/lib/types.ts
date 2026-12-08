@@ -2,7 +2,11 @@
 
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "DONE";
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
-export type TeamRole = "ADMIN" | "MEMBER";
+/** OWNER: one per team, can transfer ownership and delete the team. ADMIN: manages members and
+ * projects. MEMBER: works on tasks. A user has one role per team. */
+export type TeamRole = "OWNER" | "ADMIN" | "MEMBER";
+/** Roles that can be given out; OWNER only moves by transferring ownership. */
+export type AssignableRole = Exclude<TeamRole, "OWNER">;
 
 // ---- User service ----
 export interface User {
@@ -15,6 +19,7 @@ export interface TeamSummary {
   id: string;
   name: string;
   role: TeamRole; // the current user's role in this team
+  isDefault: boolean; // the "My team" created on signup; cannot be deleted
 }
 
 export interface Me extends User {
@@ -25,12 +30,9 @@ export interface TeamMember extends User {
   role: TeamRole;
 }
 
-export interface AuthTokens {
+/** Register/login answer. The refresh token is not here: it arrives as an httpOnly cookie. */
+export interface AuthResponse {
   accessToken: string;
-  refreshToken: string;
-}
-
-export interface AuthResponse extends AuthTokens {
   user: User;
 }
 
@@ -81,13 +83,34 @@ export interface Notification {
 export interface Api {
   register(input: { name: string; email: string; password: string }): Promise<AuthResponse>;
   login(input: { email: string; password: string }): Promise<AuthResponse>;
+  /** After a reload: true if there is still a session (gets a new access token from the cookie). */
+  restoreSession(): Promise<boolean>;
+  /** Ends the session (clears the refresh cookie) and forgets the access token. */
+  logout(): Promise<void>;
   me(): Promise<Me>;
 
+  teams(): Promise<TeamSummary[]>;
+  createTeam(input: { name: string }): Promise<TeamSummary>;
+  renameTeam(teamId: string, input: { name: string }): Promise<TeamSummary>;
+  /** OWNER only, and the new owner must be a member. The old owner becomes ADMIN. */
+  transferOwnership(teamId: string, input: { newOwnerId: string }): Promise<void>;
+  /** OWNER only. confirmName must equal the team name. The default team cannot be deleted. */
+  deleteTeam(teamId: string, input: { confirmName: string }): Promise<void>;
+
   teamMembers(teamId: string): Promise<TeamMember[]>;
-  addTeamMember(teamId: string, input: { email: string; role: TeamRole }): Promise<TeamMember>;
+  addTeamMember(
+    teamId: string,
+    input: { email: string; role: AssignableRole },
+  ): Promise<TeamMember>;
+  changeMemberRole(
+    teamId: string,
+    userId: string,
+    input: { role: AssignableRole },
+  ): Promise<TeamMember>;
+  /** Removes a member (ADMIN/OWNER), or leaves the team when userId is the caller. */
   removeTeamMember(teamId: string, userId: string): Promise<void>;
 
-  projects(): Promise<Project[]>;
+  projects(teamId: string): Promise<Project[]>;
   createProject(input: { name: string; teamId: string }): Promise<Project>;
   deleteProject(id: string): Promise<void>;
 

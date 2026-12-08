@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NotificationsMenu } from "@/components/notifications-menu";
+import { useTeam } from "@/components/team-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useWorkspace } from "@/components/workspace";
 import { Button } from "@/components/ui/button";
@@ -14,34 +15,38 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { currentTeamPage } from "@/lib/active-team";
+import { canManage } from "@/lib/roles";
 import { useDeleteProject } from "@/lib/queries";
 import { useState } from "react";
 
-const pageTitles: Record<string, string> = {
-  "/notifications": "Notifications",
-  "/team": "Team",
+const pageTitles: Partial<Record<string, string>> = {
+  projects: "Projects",
+  notifications: "Notifications",
+  settings: "Team settings",
 };
 
 export function Header() {
   const pathname = usePathname();
-  const { me, activeProject, search, setSearch, setTaskDialog } = useWorkspace();
+  const { activeTeam, role } = useTeam();
+  const { activeProject, search, setSearch, setTaskDialog } = useWorkspace();
   const deleteProject = useDeleteProject();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const team = me?.teams.find((t) => t.id === activeProject?.teamId);
-  const projectView = !pageTitles[pathname]; // board and list show a project
-  const title = projectView ? (activeProject?.name ?? "No project yet") : pageTitles[pathname];
+  const page = currentTeamPage(pathname);
+  const pageTitle = page ? pageTitles[page] : "Page not found";
+  const projectView = !pageTitle; // board and list show a project
+  const title = pageTitle ?? activeProject?.name ?? "No project yet";
 
   return (
     <header className="flex flex-wrap items-center gap-4 border-b bg-card px-6 py-4 md:px-8">
       <div className="mr-auto flex min-w-0 items-center gap-1">
         <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">
-            {projectView ? (team?.name ?? " ") : "Workspace"}
-          </p>
+          <p className="text-xs text-muted-foreground">{activeTeam.name}</p>
           <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
         </div>
-        {projectView && activeProject && team?.role === "ADMIN" && (
+        {/* Admin-only actions are hidden for members. A UI hint: the Task service enforces it. */}
+        {projectView && activeProject && canManage(role) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-lg" aria-label="Project actions">
