@@ -30,10 +30,16 @@ export interface TeamMember extends User {
   role: TeamRole;
 }
 
-/** Register/login answer. The refresh token is not here: it arrives as an httpOnly cookie. */
+/** Login / verify-email answer. The refresh token is not here: it arrives as an httpOnly cookie. */
 export interface AuthResponse {
   accessToken: string;
   user: User;
+}
+
+/** Register does not sign in: a 6-digit code is emailed, then `verifyEmail` signs in. */
+export interface RegisterResponse {
+  email: string;
+  verificationRequired: true;
 }
 
 // ---- Task service ----
@@ -81,8 +87,13 @@ export interface Notification {
 
 /** Everything the UI needs from the backend. Implemented by http.ts (real) and mock.ts (demo). */
 export interface Api {
-  register(input: { name: string; email: string; password: string }): Promise<AuthResponse>;
+  register(input: { name: string; email: string; password: string }): Promise<RegisterResponse>;
+  /** 403 "Email not verified" if the account is not verified yet (a new code is emailed). */
   login(input: { email: string; password: string }): Promise<AuthResponse>;
+  /** The emailed code: signs in like login. 400 if wrong or expired. */
+  verifyEmail(input: { email: string; code: string }): Promise<AuthResponse>;
+  /** Emails a new code (at most once per 60 s). Always succeeds, even for an unknown email. */
+  resendCode(input: { email: string }): Promise<void>;
   /** After a reload: true if there is still a session (gets a new access token from the cookie). */
   restoreSession(): Promise<boolean>;
   /** Ends the session (clears the refresh cookie) and forgets the access token. */
