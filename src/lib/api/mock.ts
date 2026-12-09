@@ -25,6 +25,9 @@ function authResponse(user: User): AuthResponse {
   return { accessToken: `mock.${user.id}`, user };
 }
 
+/** Demo mode sends no email: the verification code is always this one. */
+export const MOCK_CODE = "123456";
+
 export const mockApi: Api = {
   register: ({ name, email }) =>
     tx((db) => {
@@ -36,8 +39,17 @@ export const mockApi: Api = {
       // Every new user gets a default "My team" they own (it cannot be deleted).
       db.teams.push({ id: teamId, name: "My team", isDefault: true, deletedAt: null });
       db.members.push({ teamId, userId: user.id, role: "OWNER" });
+      return { email: user.email, verificationRequired: true as const };
+    }),
+
+  verifyEmail: ({ email, code }) =>
+    tx((db) => {
+      const user = db.users.find((u) => u.email === email.toLowerCase());
+      if (!user || code !== MOCK_CODE) throw new ApiError(400, "Invalid code");
       return authResponse(user);
     }),
+
+  resendCode: () => Promise.resolve(),
 
   login: ({ email, password }) =>
     tx((db) => {

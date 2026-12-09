@@ -86,6 +86,8 @@ const json = (method: string, body?: unknown): RequestInit => ({
 export const httpApi: Api = {
   register: (input) => request("/auth/register", json("POST", input)),
   login: (input) => request("/auth/login", json("POST", input)),
+  verifyEmail: (input) => request("/auth/verify-email", json("POST", input)),
+  resendCode: (input) => request("/auth/resend-code", json("POST", input)),
   restoreSession: () => (getAccessToken() ? Promise.resolve(true) : refresh()),
   logout: async () => {
     // Clears the httpOnly cookie on the server; sign out locally even if that call fails.
