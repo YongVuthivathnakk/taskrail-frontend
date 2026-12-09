@@ -1,0 +1,49 @@
+# Frontend CI: lint, types, formatting, build and a secret scan. Vercel builds and deploys the app
+# itself, so no Docker image is published from here.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, typecheck, format, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      # Route types (PageProps) are generated, not committed: create them before tsc.
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_USE_MOCK: "false"
+          NEXT_PUBLIC_API_URL: https://api.example.com/api
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    name: Gitleaks (secrets in git history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
